@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>カード管理</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    font-family: 'Zen Kaku Gothic New', 'Hiragino Kaku Gothic ProN', sans-serif;
+    background: #F6F5F0; color: #1E241F;
+  }
+  .app { max-width: 480px; margin: 0 auto; min-height: 100vh; padding: 16px 16px 48px; }
+  .tnum { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+  button { cursor: pointer; font-family: inherit; }
+  input:focus, button:focus-visible { outline: 2px solid #123B2E; outline-offset: 2px; }
+
+  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .month-title { font-size: 18px; font-weight: 700; letter-spacing: .05em; }
+  .nav-btn {
+    width: 40px; height: 40px; border-radius: 10px; border: 1px solid #D8D4C8;
+    background: #fff; font-size: 20px; line-height: 1; color: #1E241F;
+  }
+
+  .hero {
+    border-radius: 16px; padding: 22px 20px 18px; color: #F2F7F3;
+    background: #123B2E; box-shadow: 0 6px 20px rgba(18,59,46,.18); transition: background .3s;
+  }
+  .hero.over { background: #7A2E2E; }
+  .hero-label { font-size: 13px; opacity: .85; letter-spacing: .15em; }
+  .hero-amount { font-size: 40px; font-weight: 700; margin: 4px 0 14px; }
+  .over-mark { font-size: 15px; font-weight: 500; margin-left: 6px; }
+  .bar-track { height: 8px; border-radius: 4px; background: rgba(255,255,255,.22); overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 4px; background: #7FD6B0; transition: width .4s ease; }
+  .bar-fill.warn { background: #E8C46A; }
+  .bar-fill.over { background: #E8A6A6; }
+  .hero-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; font-size: 13px; opacity: .95; }
+  .budget-btn { background: none; border: none; color: inherit; font-size: 13px; padding: 0; }
+  .budget-input {
+    width: 80px; border: none; border-bottom: 1px solid #fff; background: transparent;
+    color: #fff; font-size: 13px; font-family: inherit;
+  }
+
+  .input-row { display: flex; gap: 8px; margin-top: 18px; }
+  .input-row input {
+    padding: 12px; border-radius: 10px; border: 1px solid #D8D4C8;
+    font-size: 16px; font-family: inherit; background: #fff; min-width: 0;
+  }
+  #nameInput { flex: 1.4; }
+  #amountInput { flex: 1; }
+  .add-btn {
+    padding: 0 18px; border-radius: 10px; border: none; background: #123B2E;
+    color: #fff; font-size: 15px; font-weight: 700;
+  }
+  .add-btn:disabled { opacity: .45; cursor: default; }
+
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .chip {
+    padding: 5px 12px; border-radius: 999px; border: 1px solid #D8D4C8;
+    background: #fff; font-size: 13px; color: #1E241F;
+  }
+
+  .list { margin-top: 18px; background: #fff; border-radius: 14px; padding: 4px 16px; border: 1px solid #E4E1D6; }
+  .empty { text-align: center; color: #8A867A; font-size: 14px; padding: 24px 0; }
+  .row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 12px 0; border-bottom: 1px dashed #D8D4C8;
+  }
+  .row:last-child { border-bottom: none; }
+  .row-name { font-size: 15px; font-weight: 500; }
+  .row-date { font-size: 12px; color: #8A867A; margin-top: 2px; }
+  .row-right { display: flex; align-items: center; gap: 10px; }
+  .row-amount { font-size: 16px; font-weight: 700; }
+  .del-btn {
+    width: 28px; height: 28px; border-radius: 50%; border: none;
+    background: #F0EEE6; color: #8A867A; font-size: 16px; line-height: 1;
+  }
+
+  .total-row { display: flex; justify-content: space-between; padding: 14px 6px 0; font-size: 15px; }
+  .total-row b { font-weight: 700; }
+
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <button class="nav-btn" id="prevBtn" aria-label="前の月">‹</button>
+    <h1 class="month-title" id="monthTitle"></h1>
+    <button class="nav-btn" id="nextBtn" aria-label="次の月">›</button>
+  </header>
+
+  <section class="hero" id="hero">
+    <div class="hero-label" id="heroLabel">残り</div>
+    <div class="hero-amount tnum" id="heroAmount"></div>
+    <div class="bar-track"><div class="bar-fill" id="barFill"></div></div>
+    <div class="hero-footer">
+      <span class="tnum" id="usedLabel"></span>
+      <span id="budgetArea"></span>
+    </div>
+  </section>
+
+  <section class="input-row">
+    <input id="nameInput" placeholder="名前（例：ガソリン）">
+    <input id="amountInput" placeholder="金額" inputmode="numeric" class="tnum">
+    <button class="add-btn" id="addBtn" disabled>追加</button>
+  </section>
+
+  <div class="chips" id="chips"></div>
+  <section class="list" id="list"></section>
+  <footer class="total-row" id="totalRow" style="display:none">
+    <span id="totalLabel"></span><b class="tnum" id="totalAmount"></b>
+  </footer>
+</div>
+
+<script>
+const DEFAULT_BUDGET = 30000;
+const yen = n => "¥" + Number(n || 0).toLocaleString("ja-JP");
+const monthKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+const monthLabel = k => { const [y, m] = k.split("-"); return `${y}年${Number(m)}月`; };
+const shiftMonth = (k, delta) => {
+  const [y, m] = k.split("-").map(Number);
+  return monthKey(new Date(y, m - 1 + delta, 1));
+};
+
+let month = monthKey(new Date());
+let budget = DEFAULT_BUDGET;
+let entries = [];
+
+function load() {
+  try {
+    const raw = localStorage.getItem("card:" + month);
+    const data = raw ? JSON.parse(raw) : {};
+    budget = data.budget ?? DEFAULT_BUDGET;
+    entries = data.entries ?? [];
+  } catch (e) { budget = DEFAULT_BUDGET; entries = []; }
+}
+function save() {
+  try {
+    localStorage.setItem("card:" + month, JSON.stringify({ budget, entries }));
+  } catch (e) { alert("保存に失敗しました。ブラウザの設定をご確認ください。"); }
+}
+
+const $ = id => document.getElementById(id);
+
+function render() {
+  $("monthTitle").textContent = monthLabel(month);
+
+  const total = entries.reduce((s, e) => s + e.amount, 0);
+  const remaining = budget - total;
+  const over = remaining < 0;
+  const ratio = budget > 0 ? Math.min(total / budget, 1) : 0;
+
+  $("hero").classList.toggle("over", over);
+  $("heroLabel").textContent = over ? "予算オーバー" : "残り";
+  $("heroAmount").innerHTML = yen(Math.abs(remaining)) +
+    (over ? '<span class="over-mark">超過</span>' : "");
+  const bar = $("barFill");
+  bar.style.width = (ratio * 100) + "%";
+  bar.className = "bar-fill" + (over ? " over" : ratio > 0.85 ? " warn" : "");
+  $("usedLabel").textContent = "使用 " + yen(total);
+
+  renderBudget();
+
+  // chips
+  const names = [...new Set(entries.map(e => e.name))].slice(0, 6);
+  $("chips").innerHTML = "";
+  names.forEach(n => {
+    const b = document.createElement("button");
+    b.className = "chip"; b.textContent = n;
+    b.onclick = () => { $("nameInput").value = n; updateAddBtn(); $("amountInput").focus(); };
+    $("chips").appendChild(b);
+  });
+
+  // list
+  const list = $("list");
+  list.innerHTML = "";
+  if (entries.length === 0) {
+    list.innerHTML = '<p class="empty">まだ記録がありません。上から追加してください。</p>';
+    $("totalRow").style.display = "none";
+  } else {
+    entries.slice().reverse().forEach(e => {
+      const row = document.createElement("div");
+      row.className = "row";
+      const left = document.createElement("div");
+      const nm = document.createElement("div"); nm.className = "row-name"; nm.textContent = e.name;
+      const dt = document.createElement("div"); dt.className = "row-date"; dt.textContent = e.date;
+      left.append(nm, dt);
+      const right = document.createElement("div");
+      right.className = "row-right";
+      const amt = document.createElement("span"); amt.className = "row-amount tnum"; amt.textContent = yen(e.amount);
+      const del = document.createElement("button");
+      del.className = "del-btn"; del.textContent = "×"; del.setAttribute("aria-label", "削除");
+      del.onclick = () => { entries = entries.filter(x => x.id !== e.id); save(); render(); };
+      right.append(amt, del);
+      row.append(left, right);
+      list.appendChild(row);
+    });
+    $("totalRow").style.display = "flex";
+    $("totalLabel").textContent = `合計（${entries.length}件）`;
+    $("totalAmount").textContent = yen(total);
+  }
+}
+
+function renderBudget() {
+  const area = $("budgetArea");
+  area.innerHTML = "";
+  const btn = document.createElement("button");
+  btn.className = "budget-btn";
+  btn.innerHTML = `予算 <span class="tnum">${yen(budget)}</span> ✎`;
+  btn.onclick = () => {
+    area.innerHTML = "予算 ¥";
+    const input = document.createElement("input");
+    input.className = "budget-input"; input.inputMode = "numeric"; input.value = budget;
+    const commit = () => {
+      const b = parseInt(String(input.value).replace(/[^\d]/g, ""), 10);
+      if (b > 0) { budget = b; save(); }
+      render();
+    };
+    input.onblur = commit;
+    input.onkeydown = e => { if (e.key === "Enter") input.blur(); };
+    area.appendChild(input);
+    input.focus(); input.select();
+  };
+  area.appendChild(btn);
+}
+
+function updateAddBtn() {
+  const ok = $("nameInput").value.trim() && parseInt(String($("amountInput").value).replace(/[^\d]/g, ""), 10) > 0;
+  $("addBtn").disabled = !ok;
+}
+
+function addEntry() {
+  const name = $("nameInput").value.trim();
+  const amt = parseInt(String($("amountInput").value).replace(/[^\d]/g, ""), 10);
+  if (!name || !amt) return;
+  entries.push({
+    id: Date.now().toString(36),
+    name, amount: amt,
+    date: new Date().toISOString().slice(0, 10)
+  });
+  save();
+  $("nameInput").value = ""; $("amountInput").value = "";
+  updateAddBtn();
+  render();
+  $("nameInput").focus();
+}
+
+$("addBtn").onclick = addEntry;
+$("nameInput").oninput = updateAddBtn;
+$("amountInput").oninput = updateAddBtn;
+[$("nameInput"), $("amountInput")].forEach(el =>
+  el.addEventListener("keydown", e => { if (e.key === "Enter") addEntry(); })
+);
+$("prevBtn").onclick = () => { month = shiftMonth(month, -1); load(); render(); };
+$("nextBtn").onclick = () => { month = shiftMonth(month, 1); load(); render(); };
+
+load();
+render();
+</script>
+</body>
+</html>
